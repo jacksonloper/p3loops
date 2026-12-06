@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fibonacci Lasso Loops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one screen. A thin header, the drawing filling everything, one control strip at the bottom. */
+:root{
+  --paper:#f1f3f2; --panel:#ffffff; --ink:#1b232c; --muted:#64707c; --rule:#d5dadd;
+  --s0:#0e7a70; --s1:#6a48c9; --s2:#c4780a;
+  --ghost:rgba(27,35,44,.17); --neigh:rgba(27,35,44,.10);
+  --dotA:#8d99a5; --dotB:#b3bcc4; --dotC:#cfd5da;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#12161b; --panel:#1a2027; --ink:#e6eaee; --muted:#93a0ad; --rule:#2c353f;
+    --s0:#3ecdbd; --s1:#a995f5; --s2:#f2b648;
+    --ghost:rgba(230,234,238,.16); --neigh:rgba(230,234,238,.09);
+    --dotA:#6f7c89; --dotB:#4f5a66; --dotC:#39424c;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#12161b; --panel:#1a2027; --ink:#e6eaee; --muted:#93a0ad; --rule:#2c353f;
+  --s0:#3ecdbd; --s1:#a995f5; --s2:#f2b648;
+  --ghost:rgba(230,234,238,.16); --neigh:rgba(230,234,238,.09);
+  --dotA:#6f7c89; --dotB:#4f5a66; --dotC:#39424c;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.4;
+  display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;padding:10px 16px 8px;border-bottom:1px solid var(--rule)}
+h1{font-size:16px;font-weight:600;margin:0;letter-spacing:.01em}
+header p{margin:0;color:var(--muted);max-width:78ch;font-size:13px}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+canvas:focus-visible{outline:2px solid var(--s1);outline-offset:-2px}
+#stats{position:absolute;left:16px;top:10px;font-family:var(--mono);font-size:12px;color:var(--muted);
+  background:color-mix(in srgb,var(--paper) 82%,transparent);padding:6px 8px;border-radius:4px;
+  font-variant-numeric:tabular-nums;pointer-events:none;display:grid;grid-template-columns:auto auto;gap:1px 12px}
+#stats b{color:var(--ink);font-weight:500;text-align:right}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:16px;text-align:center}
+footer{background:var(--panel);border-top:1px solid var(--rule);padding:8px 16px 10px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+#steps{display:flex;flex-wrap:wrap;gap:4px}
+button,select{font:inherit;color:var(--ink)}
+.chip{font-family:var(--mono);font-size:13px;min-width:40px;padding:5px 8px;border:1px solid var(--rule);
+  background:transparent;border-radius:4px;cursor:pointer;font-variant-numeric:tabular-nums}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn{padding:6px 12px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:4px;cursor:pointer;font-weight:500;min-width:74px}
+.btn.quiet{background:transparent;color:var(--ink);border-color:var(--rule);font-weight:400;min-width:0}
+.btn.quiet:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+#scrub{flex:1;min-width:140px;accent-color:var(--s0)}
+select{background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:5px 6px}
+label.tog{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+label.tog input{accent-color:var(--s0);width:15px;height:15px;margin:0}
+.key{display:inline-flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin-left:auto}
+.key i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+@media (max-width:560px){ header p{display:none} .key{display:none} #stats{font-size:11px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fibonacci Lasso Loops</h1>
+  <p>A non-crossing loop on the p3 orbifold, unfolded into the plane. It leaves its base point, travels to a rotation centre and circles it; three copies turned by 120° join into one closed curve. Each step multiplies the chord count by about 1.6 and moves the centre only half a spacing further out.</p>
+</header>
+
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="Animated drawing of the unfolded loop. Drag to pan, scroll or pinch to zoom."></canvas>
+  <div id="stats" hidden>
+    <span>direction</span><b id="st-dir"></b>
+    <span>chords</span><b id="st-n"></b>
+    <span>ends apart</span><b id="st-reach"></b>
+    <span>path length</span><b id="st-len"></b>
+    <span>traced</span><b id="st-pct"></b>
+  </div>
+  <div id="msg">Loading curves…</div>
+</div>
+
+<footer>
+  <div class="row">
+    <span class="label" id="steps-label">Chords</span>
+    <div id="steps" role="group" aria-labelledby="steps-label"></div>
+    <span class="key"><span><i style="background:var(--s0)"></i>one lift</span><span><i style="background:var(--s1)"></i><i style="background:var(--s2)"></i>its two rotations</span></span>
+  </div>
+  <div class="row">
+    <button class="btn" id="play" type="button">Pause</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position along the path">
+    <label for="speed" class="label">Speed</label>
+    <select id="speed">
+      <option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option>
+      <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+    </select>
+    <label class="tog" for="follow"><input type="checkbox" id="follow">Follow the tip</label>
+    <label class="tog" for="neigh"><input type="checkbox" id="neigh">Neighbouring copies</label>
+    <button class="btn quiet" id="fit" type="button">Fit to view</button>
+  </div>
+</footer>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("view"), ctx=cv.getContext("2d");
+const layerS=document.createElement("canvas"), cs=layerS.getContext("2d");   // centres, ghost path, neighbours
+const layerT=document.createElement("canvas"), ct=layerT.getContext("2d");   // coloured trail so far
+const CH=48, SQ3=Math.sqrt(3);
+let D=null, loops=[], cur=null, curIdx=-1;
+let view={k:60,cx:0,cy:0}, W=0, H=0, dpr=1;
+let s=0, playing=false, speed=1, follow=false, neigh=false;
+let dirty=true, trailIdx=0, lastT=0, col={};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function readColours(){
+  const g=getComputedStyle(document.documentElement), v=n=>g.getPropertyValue(n).trim();
+  col={paper:v("--paper"),ink:v("--ink"),muted:v("--muted"),s:[v("--s0"),v("--s1"),v("--s2")],
+       ghost:v("--ghost"),neigh:v("--neigh"),dots:[v("--dotA"),v("--dotB"),v("--dotC")]};
+  dirty=true;
+}
+
+function build(l){
+  const n=l.pts.length/2, Q=D.Q, base=new Float32Array(2*n);
+  let x=0,y=0;
+  for(let i=0;i<n;i++){ x+=l.pts[2*i]; y+=l.pts[2*i+1]; base[2*i]=x/Q; base[2*i+1]=y/Q; }
+  const cum=new Float32Array(n);
+  for(let i=1;i<n;i++) cum[i]=cum[i-1]+Math.hypot(base[2*i]-base[2*i-2],base[2*i+1]-base[2*i-1]);
+  const strands=[];
+  let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
+  for(let k=0;k<3;k++){
+    const a=k*l.rot*2*Math.PI/3, c=Math.cos(a), sn=Math.sin(a), p=new Float32Array(2*n);
+    for(let i=0;i<n;i++){
+      const dx=base[2*i]-l.c[0], dy=base[2*i+1]-l.c[1];
+      p[2*i]=l.c[0]+c*dx-sn*dy; p[2*i+1]=l.c[1]+sn*dx+c*dy;
+    }
+    const nc=Math.ceil((n-1)/CH), bb=new Float32Array(4*nc);
+    for(let j=0;j<nc;j++){
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+      for(let i=j*CH;i<=Math.min(n-1,(j+1)*CH);i++){
+        const px=p[2*i],py=p[2*i+1]; if(px<x0)x0=px; if(px>x1)x1=px; if(py<y0)y0=py; if(py>y1)y1=py;
+      }
+      bb.set([x0,y0,x1,y1],4*j);
+      if(x0<bx0)bx0=x0; if(y0<by0)by0=y0; if(x1>bx1)bx1=x1; if(y1>by1)by1=y1;
+    }
+    strands.push({p,bb,nc});
+  }
+  return {l,n,cum,len:cum[n-1],strands,box:[bx0,by0,bx1,by1]};
+}
+
+/* ---- view ---- */
+function resize(){
+  const r=$("stage").getBoundingClientRect(); dpr=Math.min(window.devicePixelRatio||1,2.5);
+  W=Math.max(1,r.width); H=Math.max(1,r.height);
+  for(const c of [cv,layerS,layerT]){ c.width=Math.round(W*dpr); c.height=Math.round(H*dpr); }
+  dirty=true;
+}
+function fit(){
+  if(!cur) return;
+  const b=cur.box, m=28;
+  view.k=Math.min((W-2*m)/(b[2]-b[0]),(H-2*m)/(b[3]-b[1]));
+  view.cx=(b[0]+b[2])/2; view.cy=(b[1]+b[3])/2; dirty=true;
+}
+function setT(c){ const k=view.k*dpr; c.setTransform(k,0,0,-k,(W/2-view.cx*view.k)*dpr,(H/2+view.cy*view.k)*dpr); }
+function bounds(pad){ const hw=W/2/view.k+pad, hh=H/2/view.k+pad; return [view.cx-hw,view.cy-hh,view.cx+hw,view.cy+hh]; }
+
+/* draw points i0..i1 of a strand, shifted by (tx,ty), skipping chunks outside the view; returns points drawn */
+function path(c,st,i0,i1,vb,tx,ty){
+  if(i1<=i0) return 0;
+  const p=st.p, bb=st.bb; let drawn=0;
+  for(let j=Math.floor(i0/CH); j<st.nc && j*CH<i1; j++){
+    if(bb[4*j]+tx>vb[2]||bb[4*j+2]+tx<vb[0]||bb[4*j+1]+ty>vb[3]||bb[4*j+3]+ty<vb[1]) continue;
+    const a=Math.max(i0,j*CH), b=Math.min(i1,(j+1)*CH);
+    c.moveTo(p[2*a]+tx,p[2*a+1]+ty);
+    for(let i=a+1;i<=b;i++) c.lineTo(p[2*i]+tx,p[2*i+1]+ty);
+    drawn+=b-a;
+  }
+  return drawn;
+}
+
+function drawStatic(){
+  cs.setTransform(1,0,0,1,0,0); cs.clearRect(0,0,layerS.width,layerS.height);
+  if(!cur) return;
+  setT(cs); cs.lineJoin="round"; cs.lineCap="round";
+  const vb=bounds(0.5), k=view.k;
+  // rotation centres: a triangular lattice, three kinds
+  const e1=D.e1,e2=D.e2,a=D.a, det=e1[0]*e2[1]-e1[1]*e2[0];
+  const corners=[[vb[0],vb[1]],[vb[2],vb[1]],[vb[0],vb[3]],[vb[2],vb[3]]].map(q=>{
+    const x=q[0]-a[0],y=q[1]-a[1]; return [(x*e2[1]-y*e2[0])/det,(e1[0]*y-e1[1]*x)/det]; });
+  const m0=Math.floor(Math.min(...corners.map(q=>q[0]))), m1=Math.ceil(Math.max(...corners.map(q=>q[0])));
+  const n0=Math.floor(Math.min(...corners.map(q=>q[1]))), n1=Math.ceil(Math.max(...corners.map(q=>q[1])));
+  if((m1-m0)*(n1-n0)<60000){
+    const r=Math.max(1.3,Math.min(4.5,0.07*k))/k;
+    for(let t=0;t<3;t++){
+      cs.beginPath();
+      for(let m=m0;m<=m1;m++) for(let n=n0;n<=n1;n++){
+        if((((m-n)%3)+3)%3!==t) continue;
+        const x=a[0]+m*e1[0]+n*e2[0], y=a[1]+m*e1[1]+n*e2[1];
+        if(x<vb[0]||x>vb[2]||y<vb[1]||y>vb[3]) continue;
+        cs.moveTo(x+r,y); cs.arc(x,y,r,0,6.2832);
+      }
+      cs.fillStyle=col.dots[t]; cs.fill();
+    }
+  }
+  // neighbouring copies: translates of the closed curve by the translation lattice
+  if(neigh){
+    const t1=[e1[0]+e2[0],e1[1]+e2[1]], t2=[2*e1[0]-e2[0],2*e1[1]-e2[1]];
+    const b=cur.box, rad=Math.hypot(b[2]-b[0],b[3]-b[1])/2, mx=(b[0]+b[2])/2, my=(b[1]+b[3])/2;
+    const reachR=Math.hypot(vb[2]-vb[0],vb[3]-vb[1])/2+rad, N=Math.ceil(reachR/1.5)+1, list=[];
+    for(let i=-N;i<=N;i++) for(let j=-N;j<=N;j++){
+      if(!i&&!j) continue;
+      const tx=i*t1[0]+j*t2[0], ty=i*t1[1]+j*t2[1], d=Math.hypot(mx+tx-view.cx,my+ty-view.cy);
+      if(d<reachR) list.push([d,tx,ty]);
+    }
+    list.sort((p,q)=>p[0]-q[0]);
+    let budget=follow?120000:900000;
+    cs.beginPath();
+    for(const [,tx,ty] of list){
+      for(const st of cur.strands) budget-=path(cs,st,0,cur.n-1,vb,tx,ty);
+      if(budget<0) break;
+    }
+    cs.strokeStyle=col.neigh; cs.lineWidth=1/k; cs.stroke();
+  }
+  // the whole path, faint, so the destination is visible before the tip gets there
+  cs.beginPath(); for(const st of cur.strands) path(cs,st,0,cur.n-1,vb,0,0);
+  cs.strokeStyle=col.ghost; cs.lineWidth=1/k; cs.stroke();
+  // lassoed centre
+  const c=cur.l.c; cs.beginPath(); cs.arc(c[0],c[1],7/k,0,6.2832); cs.strokeStyle=col.ink; cs.lineWidth=1.5/k; cs.stroke();
+}
+
+function idxAt(len){ // largest i with cum[i] <= len
+  const c=cur.cum; let lo=0, hi=cur.n-1;
+  while(lo<hi){ const m=(lo+hi+1)>>1; if(c[m]<=len) lo=m; else hi=m-1; }
+  return lo;
+}
+function drawTrail(from,to){
+  setT(ct); ct.lineJoin="round"; ct.lineCap="round"; ct.lineWidth=1.7/view.k;
+  const vb=bounds(0.5);
+  for(let q=2;q>=0;q--){ ct.beginPath(); path(ct,cur.strands[q],from,to,vb,0,0); ct.strokeStyle=col.s[q]; ct.stroke(); }
+}
+
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(t-lastT)/1000||0); lastT=t;
+  if(!cur) return;
+  if(playing){
+    const T=(4+2.3*Math.sqrt(cur.len))/speed;
+    s+=dt*cur.len/T;
+    if(s>=cur.len){ s=cur.len; playing=false; $("play").textContent="Replay"; }
+    $("scrub").value=Math.round(1000*s/cur.len);
+  }
+  const i=idxAt(s), f=i<cur.n-1?(s-cur.cum[i])/(cur.cum[i+1]-cur.cum[i]||1):0;
+  const heads=cur.strands.map(st=>{ const p=st.p, j=Math.min(i+1,cur.n-1);
+    return [p[2*i]+(p[2*j]-p[2*i])*f, p[2*i+1]+(p[2*j+1]-p[2*i+1])*f]; });
+  if(follow){
+    const ax=heads[0][0]-view.cx, ay=heads[0][1]-view.cy;
+    if(Math.hypot(ax,ay)*view.k>0.5){ view.cx+=ax*0.12; view.cy+=ay*0.12; dirty=true; }
+  }
+  if(dirty){
+    drawStatic();
+    ct.setTransform(1,0,0,1,0,0); ct.clearRect(0,0,layerT.width,layerT.height);
+    drawTrail(0,i); trailIdx=i; dirty=false;
+  } else if(i>trailIdx){ drawTrail(trailIdx,i); trailIdx=i; }
+  else if(i<trailIdx){ ct.setTransform(1,0,0,1,0,0); ct.clearRect(0,0,layerT.width,layerT.height); drawTrail(0,i); trailIdx=i; }
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle=col.paper; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.drawImage(layerS,0,0); ctx.drawImage(layerT,0,0);
+  setT(ctx); ctx.lineCap="round"; ctx.lineWidth=1.7/view.k;
+  for(let q=2;q>=0;q--){
+    const p=cur.strands[q].p, h=heads[q];
+    ctx.beginPath(); ctx.moveTo(p[2*i],p[2*i+1]); ctx.lineTo(h[0],h[1]); ctx.strokeStyle=col.s[q]; ctx.stroke();
+    ctx.beginPath(); ctx.arc(h[0],h[1],4.2/view.k,0,6.2832); ctx.fillStyle=col.s[q]; ctx.fill();
+    ctx.lineWidth=1.5/view.k; ctx.strokeStyle=col.paper; ctx.stroke(); ctx.lineWidth=1.7/view.k;
+    // where this strand started: a copy of the base point
+    const z=3.4/view.k; ctx.fillStyle=col.ink; ctx.fillRect(p[0]-z,p[1]-z,2*z,2*z);
+  }
+  $("st-pct").textContent=Math.round(100*s/cur.len)+"%";
+}
+
+function choose(ix,restart){
+  curIdx=ix; cur=loops[ix]; const l=cur.l;
+  [...$("steps").children].forEach((b,j)=>b.setAttribute("aria-pressed",j===ix?"true":"false"));
+  const p0=cur.strands[0].p, e=2*(cur.n-1);
+  $("st-dir").textContent="("+l.p+", "+l.q+")";
+  $("st-n").textContent=l.n;
+  $("st-reach").textContent=(Math.hypot(p0[e]-p0[0],p0[e+1]-p0[1])/SQ3).toFixed(1)+" hexes";
+  $("st-len").textContent=(cur.len/SQ3).toFixed(0)+" hexes";
+  if(restart){ s=reduce?cur.len:0; playing=!reduce; $("play").textContent=playing?"Pause":"Replay"; $("scrub").value=reduce?1000:0; }
+  if(follow) view.k=Math.max(view.k,70); else fit();
+  dirty=true;
+}
+
+/* ---- controls ---- */
+$("play").onclick=()=>{
+  if(!cur) return;
+  if(!playing && s>=cur.len) s=0;
+  playing=!playing; $("play").textContent=playing?"Pause":(s>=cur.len?"Replay":"Play");
+};
+$("scrub").oninput=e=>{ if(!cur) return; s=cur.len*e.target.value/1000; playing=false; $("play").textContent=s>=cur.len?"Replay":"Play"; };
+$("speed").onchange=e=>{ speed=+e.target.value; };
+$("follow").onchange=e=>{ follow=e.target.checked; if(follow){ view.k=Math.max(view.k,90); } else fit(); dirty=true; };
+$("neigh").onchange=e=>{ neigh=e.target.checked; dirty=true; };
+$("fit").onclick=()=>{ follow=false; $("follow").checked=false; fit(); };
+
+const ptrs=new Map(); let pinch=0;
+cv.addEventListener("pointerdown",e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); pinch=0; });
+cv.addEventListener("pointermove",e=>{
+  if(!ptrs.has(e.pointerId)) return;
+  const prev=ptrs.get(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===1){
+    view.cx-=(e.clientX-prev[0])/view.k; view.cy+=(e.clientY-prev[1])/view.k; dirty=true;
+    if(follow){ follow=false; $("follow").checked=false; }
+  } else if(ptrs.size===2){
+    const [a,b]=[...ptrs.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(pinch) zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,d/pinch);
+    pinch=d;
+  }
+});
+const up=e=>{ ptrs.delete(e.pointerId); pinch=0; };
+cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+function zoomAt(px,py,f){
+  const r=cv.getBoundingClientRect(), x=px-r.left-W/2, y=py-r.top-H/2;
+  const nk=Math.max(4,Math.min(40000,view.k*f));
+  if(!follow){ view.cx+=x/view.k-x/nk; view.cy-=y/view.k-y/nk; }
+  view.k=nk; dirty=true;
+}
+cv.addEventListener("wheel",e=>{ e.preventDefault(); zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0016)); },{passive:false});
+cv.addEventListener("dblclick",()=>{ follow=false; $("follow").checked=false; fit(); });
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="SELECT"||e.target.type==="range") return;
+  if(e.key===" "&&e.target.tagName!=="BUTTON"){ e.preventDefault(); $("play").click(); }
+  else if(e.key==="ArrowRight"&&curIdx<loops.length-1) choose(curIdx+1,true);
+  else if(e.key==="ArrowLeft"&&curIdx>0) choose(curIdx-1,true);
+});
+
+new ResizeObserver(()=>{ resize(); if(cur&&!follow) fit(); }).observe($("stage"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",readColours);
+new MutationObserver(readColours).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+fetch("data.json").then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
+  D=d; loops=d.loops.map(build);
+  loops.forEach((L,ix)=>{
+    const b=document.createElement("button"); b.type="button"; b.className="chip"; b.id="step-"+L.l.n;
+    b.textContent=L.l.n; b.title="lattice direction ("+L.l.p+", "+L.l.q+")"; b.onclick=()=>choose(ix,true);
+    $("steps").appendChild(b);
+  });
+  $("msg").hidden=true; $("msg").style.display="none"; $("stats").hidden=false;
+  readColours(); resize(); choose(Math.min(4,loops.length-1),true);
+  requestAnimationFrame(frame);
+}).catch(()=>{ $("msg").textContent="The curve data did not load. Reload the page to try again."; });
+})();
+</script>
+</body>
+</html>
