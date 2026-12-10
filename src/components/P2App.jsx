@@ -245,6 +245,8 @@ function P2App() {
         </p>
         <p className="subtitle">
           <a href="/" style={{ color: '#667eea', textDecoration: 'none' }}>← Back to P3 Editor</a>
+          {' | '}
+          <a href="/hex" style={{ color: '#667eea', textDecoration: 'none' }}>→ Hexagonal Orbifold</a>
         </p>
       </header>
 
